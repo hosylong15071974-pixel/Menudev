@@ -1,0 +1,615 @@
+local Players=game:GetService("Players")
+local UIS=game:GetService("UserInputService")
+local RunService=game:GetService("RunService")
+local Camera=workspace.CurrentCamera
+local LocalPlayer=Players.LocalPlayer
+
+local AimEnabled=false
+local ESPEnabled=false
+
+local ESP_SETTINGS = {
+    Box = true,
+    Skeleton = true,
+    Health = true,
+    Line = true,
+    Arrow = true,
+    Text = true,
+    Item = true,
+    Highlight = true
+}
+
+local FOV=150
+local currentTab=1
+local tabs={"AIM","ESP","MISC"}
+
+local rgb=0
+local function getRGB()
+	rgb=rgb+0.01
+	if rgb>1 then rgb=0 end
+	return Color3.fromHSV(rgb,1,1)
+end
+
+local circle=Drawing.new("Circle")
+circle.Radius=FOV
+circle.Thickness=2
+circle.Color=Color3.fromRGB(255,0,0)
+circle.Filled=false
+circle.Visible=true
+
+local status=Drawing.new("Text")
+status.Size=18
+status.Outline=true
+status.Position=Vector2.new(20,60)
+status.Text="AIM OFF | ESP OFF"
+status.Visible=true
+
+local function updateStatus()
+status.Text="AIM "..(AimEnabled and "ON" or "OFF").." | ESP "..(ESPEnabled and "ON" or "OFF")
+end
+
+local gui=Instance.new("ScreenGui",game.CoreGui)
+
+local button=Instance.new("TextButton",gui)
+button.Size=UDim2.new(0,60,0,60)
+button.Position=UDim2.new(0,100,0,200)
+button.Text="MENU"
+button.BackgroundColor3=Color3.fromRGB(30,30,30)
+button.TextColor3=Color3.fromRGB(255,255,255)
+button.Font=Enum.Font.GothamBold
+button.TextSize=16
+Instance.new("UICorner",button).CornerRadius=UDim.new(0,8)
+
+local frame=Instance.new("Frame",gui)
+frame.Size=UDim2.new(0,220,0,300)
+frame.Position=UDim2.new(0,100,0,270)
+frame.BackgroundColor3=Color3.fromRGB(20,20,20)
+frame.Visible=false
+Instance.new("UICorner",frame).CornerRadius=UDim.new(0,10)
+Instance.new("UIStroke",frame).Color=Color3.fromRGB(0,170,255)
+
+local deleteBtn=Instance.new("TextButton",frame)
+deleteBtn.Size=UDim2.new(0,25,0,25)
+deleteBtn.Position=UDim2.new(1,-30,0,5)
+deleteBtn.Text="X"
+deleteBtn.BackgroundColor3=Color3.fromRGB(200,50,50)
+deleteBtn.TextColor3=Color3.fromRGB(255,255,255)
+deleteBtn.Font=Enum.Font.GothamBold
+deleteBtn.TextSize=14
+Instance.new("UICorner",deleteBtn).CornerRadius=UDim.new(0,6)
+
+deleteBtn.MouseButton1Click:Connect(function()
+gui:Destroy()
+circle:Remove()
+status:Remove()
+end)
+
+button.MouseButton1Click:Connect(function()
+frame.Visible=not frame.Visible
+end)
+
+local tabFrame=Instance.new("Frame",frame)
+tabFrame.Size=UDim2.new(1,0,0,40)
+tabFrame.Position=UDim2.new(0,0,0,0)
+tabFrame.BackgroundColor3=Color3.fromRGB(30,30,30)
+
+local prevTab=Instance.new("TextButton",tabFrame)
+prevTab.Size=UDim2.new(0,30,1,0)
+prevTab.Position=UDim2.new(0,0,0,0)
+prevTab.Text="<"
+prevTab.BackgroundColor3=Color3.fromRGB(40,40,40)
+prevTab.TextColor3=Color3.new(1,1,1)
+prevTab.Font=Enum.Font.GothamBold
+prevTab.TextSize=20
+
+local tabName=Instance.new("TextLabel",tabFrame)
+tabName.Size=UDim2.new(1,-60,1,0)
+tabName.Position=UDim2.new(0,30,0,0)
+tabName.Text="AIM"
+tabName.BackgroundColor3=Color3.fromRGB(0,170,255)
+tabName.TextColor3=Color3.new(1,1,1)
+tabName.Font=Enum.Font.GothamBold
+tabName.TextSize=16
+
+local nextTab=Instance.new("TextButton",tabFrame)
+nextTab.Size=UDim2.new(0,30,1,0)
+nextTab.Position=UDim2.new(1,-30,0,0)
+nextTab.Text=">"
+nextTab.BackgroundColor3=Color3.fromRGB(40,40,40)
+nextTab.TextColor3=Color3.new(1,1,1)
+nextTab.Font=Enum.Font.GothamBold
+nextTab.TextSize=20
+
+local contentFrame=Instance.new("Frame",frame)
+contentFrame.Size=UDim2.new(1,0,1,-40)
+contentFrame.Position=UDim2.new(0,0,0,40)
+contentFrame.BackgroundColor3=Color3.fromRGB(20,20,20)
+contentFrame.BackgroundTransparency=1
+
+local aimFrame=Instance.new("ScrollingFrame",contentFrame)
+aimFrame.Size=UDim2.new(1,0,1,0)
+aimFrame.BackgroundTransparency=1
+aimFrame.ScrollBarThickness=6
+aimFrame.CanvasSize=UDim2.new(0,0,0,250)
+aimFrame.Visible=true
+
+local espFrame=Instance.new("ScrollingFrame",contentFrame)
+espFrame.Size=UDim2.new(1,0,1,0)
+espFrame.BackgroundTransparency=1
+espFrame.ScrollBarThickness=6
+espFrame.CanvasSize=UDim2.new(0,0,0,350)
+espFrame.Visible=false
+
+local miscFrame=Instance.new("ScrollingFrame",contentFrame)
+miscFrame.Size=UDim2.new(1,0,1,0)
+miscFrame.BackgroundTransparency=1
+miscFrame.ScrollBarThickness=6
+miscFrame.CanvasSize=UDim2.new(0,0,0,250)
+miscFrame.Visible=false
+
+local function switchTab(dir)
+currentTab=currentTab+dir
+if currentTab<1 then currentTab=#tabs end
+if currentTab>#tabs then currentTab=1 end
+tabName.Text=tabs[currentTab]
+
+aimFrame.Visible=(tabs[currentTab]=="AIM")
+espFrame.Visible=(tabs[currentTab]=="ESP")
+miscFrame.Visible=(tabs[currentTab]=="MISC")
+end
+
+prevTab.MouseButton1Click:Connect(function()
+switchTab(-1)
+end)
+
+nextTab.MouseButton1Click:Connect(function()
+switchTab(1)
+end)
+
+local function createAimToggle(text,pos)
+local b=Instance.new("TextButton",aimFrame)
+b.Size=UDim2.new(1,-10,0,30)
+b.Position=UDim2.new(0,5,0,pos)
+b.Text=text
+b.BackgroundColor3=Color3.fromRGB(40,40,40)
+b.TextColor3=Color3.fromRGB(255,255,255)
+b.Font=Enum.Font.GothamBold
+b.TextSize=14
+Instance.new("UICorner",b).CornerRadius=UDim.new(0,6)
+return b
+end
+
+local aimMainBtn=createAimToggle("Aimbot OFF",5)
+aimMainBtn.MouseButton1Click:Connect(function()
+AimEnabled=not AimEnabled
+aimMainBtn.Text="Aimbot "..(AimEnabled and "ON" or "OFF")
+updateStatus()
+end)
+
+local fovVisibleBtn=createAimToggle("FOV Circle ON",40)
+fovVisibleBtn.MouseButton1Click:Connect(function()
+circle.Visible=not circle.Visible
+fovVisibleBtn.Text="FOV Circle "..(circle.Visible and "ON" or "OFF")
+end)
+
+local fovPlusBtn=createAimToggle("FOV +",75)
+fovPlusBtn.MouseButton1Click:Connect(function()
+FOV=FOV+10
+circle.Radius=FOV
+end)
+
+local fovMinusBtn=createAimToggle("FOV -",110)
+fovMinusBtn.MouseButton1Click:Connect(function()
+FOV=math.max(10,FOV-10)
+circle.Radius=FOV
+end)
+
+local fovColorBtn=createAimToggle("Change FOV Color",145)
+local hue=0
+fovColorBtn.MouseButton1Click:Connect(function()
+hue=hue+0.1
+if hue>1 then hue=0 end
+circle.Color=Color3.fromHSV(hue,1,1)
+end)
+
+local thickPlusBtn=createAimToggle("Thickness +",180)
+thickPlusBtn.MouseButton1Click:Connect(function()
+circle.Thickness=circle.Thickness+1
+end)
+
+local thickMinusBtn=createAimToggle("Thickness -",215)
+thickMinusBtn.MouseButton1Click:Connect(function()
+circle.Thickness=math.max(1,circle.Thickness-1)
+end)
+
+local function createEspToggle(text,pos,setting)
+local b=Instance.new("TextButton",espFrame)
+b.Size=UDim2.new(1,-10,0,30)
+b.Position=UDim2.new(0,5,0,pos)
+b.Text=text.." ON"
+b.BackgroundColor3=Color3.fromRGB(40,40,40)
+b.TextColor3=Color3.fromRGB(255,255,255)
+b.Font=Enum.Font.GothamBold
+b.TextSize=14
+Instance.new("UICorner",b).CornerRadius=UDim.new(0,6)
+b.MouseButton1Click:Connect(function()
+ESP_SETTINGS[setting]=not ESP_SETTINGS[setting]
+b.Text=text.." "..(ESP_SETTINGS[setting] and "ON" or "OFF")
+end)
+return b
+end
+
+local espMainBtn=Instance.new("TextButton",espFrame)
+espMainBtn.Size=UDim2.new(1,-10,0,30)
+espMainBtn.Position=UDim2.new(0,5,0,5)
+espMainBtn.Text="ESP Master ON"
+espMainBtn.BackgroundColor3=Color3.fromRGB(40,40,40)
+espMainBtn.TextColor3=Color3.fromRGB(255,255,255)
+espMainBtn.Font=Enum.Font.GothamBold
+espMainBtn.TextSize=14
+Instance.new("UICorner",espMainBtn).CornerRadius=UDim.new(0,6)
+espMainBtn.MouseButton1Click:Connect(function()
+ESPEnabled=not ESPEnabled
+espMainBtn.Text="ESP Master "..(ESPEnabled and "ON" or "OFF")
+updateStatus()
+end)
+
+createEspToggle("Box",40,"Box")
+createEspToggle("Skeleton",75,"Skeleton")
+createEspToggle("Health Bar",110,"Health")
+createEspToggle("Line",145,"Line")
+createEspToggle("Arrow",180,"Arrow")
+createEspToggle("Name/Distance",215,"Text")
+createEspToggle("Item ESP",250,"Item")
+createEspToggle("Highlight RGB",285,"Highlight")
+
+local function createMiscToggle(text,pos)
+local b=Instance.new("TextButton",miscFrame)
+b.Size=UDim2.new(1,-10,0,30)
+b.Position=UDim2.new(0,5,0,pos)
+b.Text=text
+b.BackgroundColor3=Color3.fromRGB(40,40,40)
+b.TextColor3=Color3.fromRGB(255,255,255)
+b.Font=Enum.Font.GothamBold
+b.TextSize=14
+Instance.new("UICorner",b).CornerRadius=UDim.new(0,6)
+return b
+end
+
+local speedBox=Instance.new("TextBox",miscFrame)
+speedBox.Size=UDim2.new(1,-10,0,30)
+speedBox.Position=UDim2.new(0,5,0,5)
+speedBox.Text="16"
+speedBox.PlaceholderText="Speed"
+speedBox.BackgroundColor3=Color3.fromRGB(40,40,40)
+speedBox.TextColor3=Color3.fromRGB(255,255,255)
+speedBox.Font=Enum.Font.GothamBold
+speedBox.TextSize=14
+Instance.new("UICorner",speedBox).CornerRadius=UDim.new(0,6)
+
+speedBox.FocusLost:Connect(function()
+local v=tonumber(speedBox.Text)
+if v then
+DevSpeed=v
+if Humanoid then
+Humanoid.WalkSpeed=v
+end
+end
+end)
+
+local jumpBox=Instance.new("TextBox",miscFrame)
+jumpBox.Size=UDim2.new(1,-10,0,30)
+jumpBox.Position=UDim2.new(0,5,0,40)
+jumpBox.Text="50"
+jumpBox.PlaceholderText="Jump"
+jumpBox.BackgroundColor3=Color3.fromRGB(40,40,40)
+jumpBox.TextColor3=Color3.fromRGB(255,255,255)
+jumpBox.Font=Enum.Font.GothamBold
+jumpBox.TextSize=14
+Instance.new("UICorner",jumpBox).CornerRadius=UDim.new(0,6)
+
+jumpBox.FocusLost:Connect(function()
+local v=tonumber(jumpBox.Text)
+if v then
+DevJump=v
+if Humanoid then
+Humanoid.JumpPower=v
+end
+end
+end)
+
+local noclipBtn=createMiscToggle("Noclip OFF",75)
+noclipBtn.MouseButton1Click:Connect(function()
+DevNoclip=not DevNoclip
+noclipBtn.Text="Noclip "..(DevNoclip and "ON" or "OFF")
+end)
+
+local tpBox=Instance.new("TextBox",miscFrame)
+tpBox.Size=UDim2.new(1,-10,0,30)
+tpBox.Position=UDim2.new(0,5,0,110)
+tpBox.PlaceholderText="Player Name"
+tpBox.BackgroundColor3=Color3.fromRGB(40,40,40)
+tpBox.TextColor3=Color3.fromRGB(255,255,255)
+tpBox.Font=Enum.Font.GothamBold
+tpBox.TextSize=14
+Instance.new("UICorner",tpBox)
+
+local tpBtn=createMiscToggle("Teleport",145)
+tpBtn.MouseButton1Click:Connect(function()
+local input=tpBox.Text:lower()
+local target=nil
+for _,plr in pairs(Players:GetPlayers()) do
+if plr~=LocalPlayer then
+local name=plr.Name:lower()
+if name:find(input) then
+target=plr
+break
+end
+end
+end
+if target and target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
+LocalPlayer.Character.HumanoidRootPart.CFrame=target.Character.HumanoidRootPart.CFrame+Vector3.new(0,3,0)
+end
+end)
+
+local dragging=false
+local dragInput
+local dragStart
+local startPos
+
+local function update(input)
+local delta=input.Position-dragStart
+button.Position=UDim2.new(startPos.X.Scale,startPos.X.Offset+delta.X,startPos.Y.Scale,startPos.Y.Offset+delta.Y)
+frame.Position=UDim2.new(button.Position.X.Scale,button.Position.X.Offset,button.Position.Y.Scale,button.Position.Y.Offset+70)
+end
+
+button.InputBegan:Connect(function(input)
+if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
+dragging=true
+dragStart=input.Position
+startPos=button.Position
+input.Changed:Connect(function()
+if input.UserInputState==Enum.UserInputState.End then dragging=false end
+end)
+end
+end)
+
+button.InputChanged:Connect(function(input)
+if input.UserInputType==Enum.UserInputType.MouseMovement or input.UserInputType==Enum.UserInputType.Touch then
+dragInput=input
+end
+end)
+
+UIS.InputChanged:Connect(function(input)
+if input==dragInput and dragging then update(input) end
+end)
+
+local cache={}
+local highlights={}
+
+local function line()
+local l=Drawing.new("Line")
+l.Thickness=2
+l.Visible=false
+return l
+end
+
+local function text()
+local t=Drawing.new("Text")
+t.Size=13
+t.Center=true
+t.Outline=true
+t.Visible=false
+return t
+end
+
+local function tri()
+local t=Drawing.new("Triangle")
+t.Filled=true
+t.Visible=false
+return t
+end
+
+local function create(p)
+cache[p]={
+skeleton={line(),line(),line(),line(),line(),line(),line(),line(),line(),line(),line(),line(),line(),line()},
+box={line(),line(),line(),line(),line(),line(),line(),line()},
+health=line(),
+line=line(),
+arrow=tri(),
+text=text()
+}
+local highlight=Instance.new("Highlight")
+highlight.Adornee=nil
+highlight.Enabled=false
+highlight.FillColor=Color3.fromRGB(255,255,255)
+highlight.OutlineColor=Color3.fromRGB(255,255,255)
+highlight.FillTransparency=0.5
+highlight.Parent=game.CoreGui
+highlights[p]=highlight
+end
+
+for _,p in pairs(Players:GetPlayers()) do if p~=LocalPlayer then create(p) end end
+Players.PlayerAdded:Connect(function(p) if p~=LocalPlayer then create(p) end end)
+Players.PlayerRemoving:Connect(function(p) if highlights[p] then highlights[p]:Destroy() highlights[p]=nil end end)
+
+local items={}
+local function addItem(o)
+local t=Drawing.new("Text")
+t.Size=13
+t.Center=true
+t.Outline=true
+t.Visible=false
+items[o]=t
+end
+for _,v in pairs(workspace:GetDescendants()) do if v:IsA("Tool") then addItem(v) end end
+
+local function visibleCheck(part)
+local ray=Ray.new(Camera.CFrame.Position,(part.Position-Camera.CFrame.Position).Unit*500)
+local hit=workspace:FindPartOnRay(ray,LocalPlayer.Character)
+return hit and hit:IsDescendantOf(part.Parent)
+end
+
+local function getClosest()
+local target=nil
+local dist=FOV
+for _,plr in pairs(Players:GetPlayers()) do
+if plr~=LocalPlayer and plr.Character and plr.Character:FindFirstChild("Head") and plr.Character:FindFirstChild("Humanoid") and plr.Character.Humanoid.Health>0 then
+local pos,vis=Camera:WorldToViewportPoint(plr.Character.Head.Position)
+if vis then
+local mag=(Vector2.new(pos.X,pos.Y)-Vector2.new(Camera.ViewportSize.X/2,Camera.ViewportSize.Y/2)).Magnitude
+if mag<dist and visibleCheck(plr.Character.Head) then dist=mag target=plr end
+end
+end
+end
+return target
+end
+
+local DevSpeed=16
+local DevJump=50
+local DevNoclip=false
+local Character=LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+local Humanoid=Character:WaitForChild("Humanoid")
+
+LocalPlayer.CharacterAdded:Connect(function(char)
+Character=char
+Humanoid=char:WaitForChild("Humanoid")
+Humanoid.WalkSpeed=DevSpeed
+Humanoid.JumpPower=DevJump
+end)
+
+RunService.Stepped:Connect(function()
+if DevNoclip and Character then
+for _,v in pairs(Character:GetDescendants()) do if v:IsA("BasePart") then v.CanCollide=false end end
+end
+end)
+
+RunService.RenderStepped:Connect(function()
+circle.Position=Vector2.new(Camera.ViewportSize.X/2,Camera.ViewportSize.Y/2)
+local target=getClosest()
+if AimEnabled and target and target.Character then Camera.CFrame=CFrame.new(Camera.CFrame.Position,target.Character.Head.Position) end
+local color=getRGB()
+
+for p,d in pairs(cache) do
+local c=p.Character
+local hrp=c and c:FindFirstChild("HumanoidRootPart")
+local hum=c and c:FindFirstChildOfClass("Humanoid")
+
+if ESPEnabled and c and hrp and hum and hum.Health>0 then
+local pos,vis=Camera:WorldToViewportPoint(hrp.Position)
+local col=color
+local dist=math.floor((LocalPlayer.Character.HumanoidRootPart.Position-hrp.Position).Magnitude)
+local head=c:FindFirstChild("Head")
+local headPos=Camera:WorldToViewportPoint(head.Position+Vector3.new(0,0.3,0))
+local rootPos=Camera:WorldToViewportPoint(hrp.Position)
+local h=math.abs(headPos.Y-rootPos.Y)*1.8
+local w=h/2
+local x=rootPos.X
+local y=rootPos.Y
+local tl=Vector2.new(x-w,y-h)
+local tr=Vector2.new(x+w,y-h)
+local bl=Vector2.new(x-w,y+h)
+local br=Vector2.new(x+w,y+h)
+local s=8
+local b=d.box
+
+if ESP_SETTINGS.Box then
+b[1].From=tl b[1].To=tl+Vector2.new(s,0)
+b[2].From=tl b[2].To=tl+Vector2.new(0,s)
+b[3].From=tr b[3].To=tr-Vector2.new(s,0)
+b[4].From=tr b[4].To=tr+Vector2.new(0,s)
+b[5].From=bl b[5].To=bl+Vector2.new(s,0)
+b[6].From=bl b[6].To=bl-Vector2.new(0,s)
+b[7].From=br b[7].To=br-Vector2.new(s,0)
+b[8].From=br b[8].To=br-Vector2.new(0,s)
+for _,v in pairs(b) do v.Color=col v.Visible=vis end
+else for _,v in pairs(b) do v.Visible=false end end
+
+if ESP_SETTINGS.Health and vis then
+local hp=hum.Health/hum.MaxHealth
+local hb=d.health
+hb.From=Vector2.new(x-w-5,y+h)
+hb.To=Vector2.new(x-w-5,y+h-(h*2*hp))
+hb.Color=Color3.fromRGB(0,255,0)
+hb.Thickness=3
+hb.Visible=true
+else d.health.Visible=false end
+
+if ESP_SETTINGS.Line and vis then
+local top=Vector2.new(Camera.ViewportSize.X/2,0)
+d.line.From=top
+d.line.To=Vector2.new(x,y-h)
+d.line.Color=col
+d.line.Visible=true
+else d.line.Visible=false end
+
+if ESP_SETTINGS.Text and vis then
+d.text.Position=Vector2.new(x,y-h-15)
+d.text.Text=p.Name.." "..dist.."m"
+d.text.Color=col
+d.text.Visible=true
+else d.text.Visible=false end
+
+local center=Vector2.new(Camera.ViewportSize.X/2,Camera.ViewportSize.Y/2)
+if ESP_SETTINGS.Arrow and not vis then
+local dir=(Vector2.new(pos.X,pos.Y)-center).Unit
+local edge=center+dir*250
+d.arrow.PointA=edge
+d.arrow.PointB=edge-dir*20+Vector2.new(-dir.Y,dir.X)*10
+d.arrow.PointC=edge-dir*20-Vector2.new(-dir.Y,dir.X)*10
+d.arrow.Color=col
+d.arrow.Visible=true
+else d.arrow.Visible=false end
+
+if ESP_SETTINGS.Skeleton and vis then
+local parts={Head="Head",Neck="UpperTorso",Torso="LowerTorso",LShoulder="LeftUpperArm",LElbow="LeftLowerArm",LHand="LeftHand",RShoulder="RightUpperArm",RElbow="RightLowerArm",RHand="RightHand",LHip="LeftUpperLeg",LKnee="LeftLowerLeg",LFoot="LeftFoot",RHip="RightUpperLeg",RKnee="RightLowerLeg",RFoot="RightFoot"}
+local pts={}
+for k,v in pairs(parts) do local pr=c:FindFirstChild(v) if pr then local p2=Camera:WorldToViewportPoint(pr.Position) pts[k]=Vector2.new(p2.X,p2.Y) end end
+local sk=d.skeleton
+local function link(a,b,i) if pts[a] and pts[b] then sk[i].From=pts[a] sk[i].To=pts[b] sk[i].Color=col sk[i].Visible=true else sk[i].Visible=false end end
+link("Head","Neck",1) link("Neck","Torso",2) link("Neck","LShoulder",3) link("LShoulder","LElbow",4) link("LElbow","LHand",5) link("Neck","RShoulder",6) link("RShoulder","RElbow",7) link("RElbow","RHand",8) link("Torso","LHip",9) link("LHip","LKnee",10) link("LKnee","LFoot",11) link("Torso","RHip",12) link("RHip","RKnee",13) link("RKnee","RFoot",14)
+else for _,v in pairs(d.skeleton) do v.Visible=false end end
+
+if ESP_SETTINGS.Highlight and c then local h=highlights[p] if h then h.Adornee=c h.Enabled=true h.FillColor=col h.OutlineColor=col end elseif highlights[p] then highlights[p].Enabled=false end
+
+else
+for _,v in pairs(d.skeleton) do v.Visible=false end
+for _,v in pairs(d.box) do v.Visible=false end
+d.health.Visible=false d.line.Visible=false d.text.Visible=false d.arrow.Visible=false
+if highlights[p] then highlights[p].Enabled=false end
+end
+end
+
+if ESPEnabled and ESP_SETTINGS.Item then
+for obj,txt in pairs(items) do
+local part=obj:FindFirstChild("Handle") or obj:FindFirstChildWhichIsA("BasePart")
+if part then local pos,vis=Camera:WorldToViewportPoint(part.Position)
+if vis then txt.Position=Vector2.new(pos.X,pos.Y) txt.Text="Item: "..obj.Name txt.Color=Color3.fromRGB(255,200,0) txt.Visible=true else txt.Visible=false end
+else txt.Visible=false end
+end
+else for _,txt in pairs(items) do txt.Visible=false end
+end
+end)
+
+local menuDrag=false
+local menuStart
+local frameStart
+
+frame.InputBegan:Connect(function(input)
+if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
+menuDrag=true
+menuStart=input.Position
+frameStart=frame.Position
+input.Changed:Connect(function()
+if input.UserInputState==Enum.UserInputState.End then menuDrag=false end
+end)
+end
+end)
+
+frame.InputChanged:Connect(function(input)
+if input.UserInputType==Enum.UserInputType.MouseMovement or input.UserInputType==Enum.UserInputType.Touch then
+if menuDrag then
+local delta=input.Position-menuStart
+frame.Position=UDim2.new(frameStart.X.Scale,frameStart.X.Offset,frameStart.Y.Scale,frameStart.Y.Offset+delta.Y)
+end
+end
+end)
